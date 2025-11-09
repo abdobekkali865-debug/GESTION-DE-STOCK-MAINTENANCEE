@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Gestion Stock Maintenance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/3.0.3/plotly.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .card-hover { transition: all 0.3s ease; }
+    .card-hover:hover { transform: translateY(-5px); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+  </style>
+</head>
+<body class="bg-gray-50">
+
+<nav class="bg-white shadow-lg border-b border-gray-200">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex justify-between h-16">
+      <div class="flex items-center">
+        <i class="fas fa-tools text-2xl text-blue-600 mr-3"></i>
+        <h1 class="text-xl font-bold text-gray-900">Gestion Stock Maintenance</h1>
+      </div>
+      <div class="flex items-center space-x-4">
+        <button onclick="showView('dashboard')" class="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium">
+          <i class="fas fa-home mr-1"></i> Tableau de Bord
+        </button>
+        <button onclick="showView('reports')" class="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium">
+          <i class="fas fa-chart-bar mr-1"></i> Rapports
+        </button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<section id="dashboard-view" class="view-section active max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+  <div class="px-4 py-6 sm:px-0">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="text-2xl font-bold text-gray-900">Tableau de Bord</h2>
+      <div class="flex space-x-3">
+        <button onclick="showAddItemModal()" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700">
+          <i class="fas fa-plus mr-2"></i> Ajouter Article
+        </button>
+        <button onclick="exportData()" class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">
+          <i class="fas fa-download mr-2"></i> Exporter
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div class="bg-white overflow-hidden shadow rounded-lg card-hover">
+        <div class="p-5">
+          <div class="flex items-center">
+            <div class="flex-shrink-0"><i class="fas fa-boxes text-2xl text-blue-600"></i></div>
+            <div class="ml-5 w-0 flex-1">
+              <dl>
+                <dt class="text-sm font-medium text-gray-500 truncate">Total Articles</dt>
+                <dd class="text-lg font-medium text-gray-900" id="total-items">0</dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white overflow-hidden shadow rounded-lg card-hover">
+        <div class="p-5">
+          <div class="flex items-center">
+            <div class="flex-shrink-0"><i class="fas fa-exclamation-triangle text-2xl text-red-600"></i></div>
+            <div class="ml-5 w-0 flex-1">
+              <dl>
+                <dt class="text-sm font-medium text-gray-500 truncate">Stock Faible</dt>
+                <dd class="text-lg font-medium text-gray-900" id="low-stock-items">0</dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white overflow-hidden shadow rounded-lg card-hover">
+        <div class="p-5">
+          <div class="flex items-center">
+            <div class="flex-shrink-0"><i class="fas fa-arrow-down text-2xl text-green-600"></i></div>
+            <div class="ml-5 w-0 flex-1">
+              <dl>
+                <dt class="text-sm font-medium text-gray-500 truncate">Entrées Ce Mois</dt>
+                <dd class="text-lg font-medium text-gray-900" id="monthly-entries">0</dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white overflow-hidden shadow rounded-lg card-hover">
+        <div class="p-5">
+          <div class="flex items-center">
+            <div class="flex-shrink-0"><i class="fas fa-arrow-up text-2xl text-orange-600"></i></div>
+            <div class="ml-5 w-0 flex-1">
+              <dl>
+                <dt class="text-sm font-medium text-gray-500 truncate">Sorties Ce Mois</dt>
+                <dd class="text-lg font-medium text-gray-900" id="monthly-exits">0</dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white shadow rounded-lg mb-6">
+      <div class="p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="flex-1">
+            <div class="relative">
+              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <i class="fas fa-search text-gray-400"></i>
+              </div>
+              <input type="text" id="search-input" class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-blue-500 focus:border-blue-500" placeholder="Rechercher un article..." oninput="filterItems()"/>
+            </div>
+          </div>
+          <div class="flex space-x-3">
+            <select id="category-filter" class="block w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500" onchange="filterItems()">
+              <option value="">Toutes Catégories</option>
+              <option value="mecanique">Mécanique</option>
+              <option value="electrique">Électrique</option>
+              <option value="hydraulique">Hydraulique</option>
+              <option value="pneumatique">Pneumatique</option>
+              <option value="outillage">Outillage</option>
+              <option value="consommable">Consommable</option>
+            </select>
+            <select id="stock-filter" class="block w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500" onchange="filterItems()">
+              <option value="">Tous Stocks</option>
+              <option value="low">Stock Faible</option>
+              <option value="out">Rupture Stock</option>
+              <option value="available">Disponible</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white shadow rounded-lg">
+      <div class="px-4 py-5 sm:px-6">
+        <h3 class="text-lg leading-6 font-medium text-gray-900">Liste des Articles</h3>
+      </div>
+      <div class="border-t border-gray-200">
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Référence</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Désignation</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Catégorie</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stock Actuel</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stock Min</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Emplacement</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="items-table-body" class="bg-white divide-y divide-gray-200">
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="reports-view" class="view-section max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+  <div class="px-4 py-6 sm:px-0">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="text-2xl font-bold text-gray-900">Rapports et Statistiques</h2>
+      <div class="flex space-x-3">
+        <button onclick="generateMonthlyReport()" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700">
+          <i class="fas fa-file-pdf mr-2"></i> Rapport Mensuel
+        </button>
+        <button onclick="exportAllData()" class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">
+          <i class="fas fa-download mr-2"></i> Tout Exporter
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      <div class="bg-white shadow rounded-lg card-hover">
+        <div class="p-6">
+          <h3 class="text-lg font-medium text-gray-900 mb-4">Répartition du Stock par Catégorie</h3>
+          <div id="category-chart" style="height: 300px;"></div>
+        </div>
+      </div>
+      <div class="bg-white shadow rounded-lg card-hover">
+        <div class="p-6">
+          <h3 class="text-lg font-medium text-gray-900 mb-4">Niveaux de Stock</h3>
+          <div id="stock-levels-chart" style="height: 300px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white shadow rounded-lg mb-8 card-hover">
+      <div class="p-6">
+        <h3 class="text-lg font-medium text-gray-900 mb-4">Historique des Mouvements</h3>
+        <div id="movement-history-chart" style="height: 400px;"></div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div class="bg-white overflow-hidden shadow rounded-lg card-hover">
+        <div class="p-5">
+          <div class="flex items-center">
+            <div class="flex-shrink-0"><i class="fas fa-euro-sign text-2xl text-green-600"></i></div>
+            <div class="ml-5 w-0 flex-1">
+              <dl>
+                <dt class="text-sm font-medium text-gray-500 truncate">Valeur Totale du Stock</dt>
+                <dd class="text-lg font-medium text-gray-900" id="total-value">€0</dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white overflow-hidden shadow rounded-lg card-hover">
+        <div class="p-5">
+          <div class="flex items-center">
+            <div class="flex-shrink-0"><i class="fas fa-percentage text-2xl text-blue-600"></i></div>
+            <div class="ml-5 w-0 flex-1">
+              <dl>
+                <dt class="text-sm font-medium text-gray-500 truncate">Taux de Rotation</dt>
+                <dd class="text-lg font-medium text-gray-900" id="rotation-rate">0%</dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white overflow-hidden shadow rounded-lg card-hover">
+        <div class="p-5">
+          <div class="flex items-center">
+            <div class="flex-shrink-0"><i class="fas fa-exclamation-circle text-2xl text-red-600"></i></div>
+            <div class="ml-5 w-0 flex-1">
+              <dl>
+                <dt class="text-sm font-medium text-gray-500 truncate">Articles en Rupture</dt>
+                <dd class="text-lg font-medium text-gray-900" id="out-of-stock">0</dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white overflow-hidden shadow rounded-lg card-hover">
+        <div class="p-5">
+          <div class="flex items-center">
+            <div class="flex-shrink-0"><i class="fas fa-clock text-2xl text-orange-600"></i></div>
+            <div class="ml-5 w-0 flex-1">
+              <dl>
+                <dt class="text-sm font-medium text-gray-500 truncate">Moyenne Stock (jours)</dt>
+                <dd class="text-lg font-medium text-gray-900" id="avg-stock-days">0</dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white shadow rounded-lg">
+      <div class="px-4 py-5 sm:px-6">
+        <h3 class="text-lg leading-6 font-medium text-gray-900">Historique des Mouvements Récent</h3>
+      </div>
+      <div class="border-t border-gray-200">
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Article</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Quantité</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Motif</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stock Après</th>
+              </tr>
+            </thead>
+            <tbody id="movement-history-table" class="bg-white divide-y divide-gray-200">
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="add-item-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden">
+  <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white">
+    <div class="mt-3">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-medium text-gray-900">Ajouter un Article</h3>
+        <button onclick="closeAddItemModal()" class="text-gray-400 hover:text-gray-600">
+          <i class="fas fa-times text-xl"></i>
+        </button>
+      </div>
+      <form id="add-item-form" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Référence</label>
+            <input type="text" id="item-reference" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"/>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Désignation</label>
+            <input type="text" id="item-designation" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"/>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Catégorie</label>
+            <select id="item-category" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+              <option value="">Sélectionner</option>
+              <option value="mecanique">Mécanique</option>
+              <option value="electrique">Électrique</option>
+              <option value="hydraulique">Hydraulique</option>
+              <option value="pneumatique">Pneumatique</option>
+              <option value="outillage">Outillage</option>
+              <option value="consommable">Consommable</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Stock Initial</label>
+            <input type="number" id="item-stock" min="0" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"/>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Stock Minimum</label>
+            <input type="number" id="item-min-stock" min="0" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"/>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Stock Maximum</label>
+            <input type="number" id="item-max-stock" min="0" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"/>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Emplacement</label>
+            <input type="text" id="item-location" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"/>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium text-gray-700">Fournisseur</label>
+            <input type="text" id="item-supplier" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"/>
+          </div>
+        </div>
+        <div class="flex justify-end space-x-3 pt-4">
+          <button type="button" onclick="closeAddItemModal()" class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md">Annuler</button>
+          <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div id="stock-movement-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden">
+  <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white">
+    <div class="mt-3">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-medium text-gray-900">Mouvement de Stock</h3>
+        <button onclick="closeStockMovementModal()" class="text-gray-400 hover:text-gray-600">
+          <i class="fas fa-times text-xl"></i>
+        </button>
+      </div>
+      <form id="stock-movement-form" class="space-y-4">
+        <input type="hidden" id="movement-item-id"/>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Type de Mouvement</label>
+            <select id="movement-type" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+              <option value="entry">Entrée</option>
+              <option value="exit">Sortie</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Quantité</label>
+            <input type="number" id="movement-quantity" min="1" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"/>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium text-gray-700">Motif</label>
+            <textarea id="movement-reason" rows="3" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"></textarea>
+          </div>
+        </div>
+        <div class="flex justify-end space-x-3 pt-4">
+          <button type="button" onclick="closeStockMovementModal()" class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md">Annuler</button>
+          <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<footer class="bg-white border-t border-gray-200 mt-12">
+  <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+    <p class="text-center text-sm text-gray-500">© 2024 Gestion Stock Maintenance. Tous droits réservés.</p>
+  </div>
+</footer>
+
+<script>
+  function showView(view) {
+    document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+    if (view === 'dashboard') {
+      document.getElementById('dashboard-view').classList.add('active');
+    } else if (view === 'reports') {
+      document.getElementById('reports-view').classList.add('active');
+      if (typeof loadReports === 'function') loadReports();
+    }
+  }
+
+  function showAddItemModal() {
+    document.getElementById('add-item-modal').classList.remove('hidden');
+  }
+
+  function closeAddItemModal() {
+    document.getElementById('add-item-modal').classList.add('hidden');
+  }
+
+  function closeStockMovementModal() {
+    document.getElementById('stock-movement-modal').classList.add('hidden');
+  }
+</script>
+
+<script src="main.js"></script>
+<script src="rapports.js"></script>
+
+</body>
+</html>
+let items = JSON.parse(localStorage.getItem('stock-items')) || [];
+let movements = JSON.parse(localStorage.getItem('stock-movements')) || [];
+
+function saveItems() {
+  localStorage.setItem('stock-items', JSON.stringify(items));
+}
+function saveMovements() {
+  localStorage.setItem('stock-movements', JSON.stringify(movements));
+}
+
+function renderItems() {
+  const tbody = document.getElementById('items-table-body');
+  const search = document.getElementById('search-input').value.toLowerCase();
+  const catFilter = document.getElementById('category-filter').value;
+  const stockFilter = document.getElementById('stock-filter').value;
+
+  let filtered = items.filter(item => {
+    const matchSearch = item.reference.toLowerCase().includes(search) || item.designation.toLowerCase().includes(search);
+    const matchCat = !catFilter || item.category === catFilter;
+    const low = item.stock < item.minStock;
+    const out = item.stock === 0;
+    const matchStock =
+      !stockFilter ||
+      (stockFilter === 'low' && low) ||
+      (stockFilter === 'out' && out) ||
+      (stockFilter === 'available' && !low && !out);
+    return matchSearch && matchCat && matchStock;
+  });
+
+  tbody.innerHTML = filtered.map(item => `
+    <tr>
+      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${item.reference}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.designation}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.category}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${item.stock}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.minStock}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.location}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+        <button onclick="openMovementModal('${item.id}')" class="text-blue-600 hover:text-blue-900">Mouvement</button>
+      </td>
+    </tr>
+  `).join('');
+
+  updateStats();
+}
+
+function updateStats() {
+  const total = items.length;
+  const low = items.filter(i => i.stock < i.minStock).length;
+  const entries = movements.filter(m => m.type === 'entry' && new Date(m.date).getMonth() === new Date().getMonth()).length;
+  const exits = movements.filter(m => m.type === 'exit' && new Date(m.date).getMonth() === new Date().getMonth()).length;
+
+  document.getElementById('total-items').textContent = total;
+  document.getElementById('low-stock-items').textContent = low;
+  document.getElementById('monthly-entries').textContent = entries;
+  document.getElementById('monthly-exits').textContent = exits;
+}
+
+function openMovementModal(id) {
+  document.getElementById('movement-item-id').value = id;
+  document.getElementById('stock-movement-modal').classList.remove('hidden');
+}
+
+document.getElementById('add-item-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const newItem = {
+    id: crypto.randomUUID(),
+    reference: document.getElementById('item-reference').value.trim(),
+    designation: document.getElementById('item-designation').value.trim(),
+    category: document.getElementById('item-category').value,
+    stock: parseInt(document.getElementById('item-stock').value),
+    minStock: parseInt(document.getElementById('item-min-stock').value),
+    maxStock: parseInt(document.getElementById('item-max-stock').value) || 0,
+    location: document.getElementById('item-location').value.trim(),
+    supplier: document.getElementById('item-supplier').value.trim()
+  };
+  items.push(newItem);
+  saveItems();
+  renderItems();
+  closeAddItemModal();
+  e.target.reset();
+});
+
+document.getElementById('stock-movement-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = document.getElementById('movement-item-id').value;
+  const type = document.getElementById('movement-type').value;
+  const qty = parseInt(document.getElementById('movement-quantity').value);
+  const reason = document.getElementById('movement-reason').value.trim();
+
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+
+  if (type === 'exit' && item.stock < qty) {
+    alert('Stock insuffisant');
+    return;
+  }
+
+  item.stock += type === 'entry' ? qty : -qty;
+  movements.push({
+    id: crypto.randomUUID(),
+    itemId: id,
+    itemDesignation: item.designation,
+    type,
+    quantity: qty,
+    reason,
+    stockAfter: item.stock,
+    date: new Date().toISOString()
+  });
+
+  saveItems();
+  saveMovements();
+  renderItems();
+  closeStockMovementModal();
+  e.target.reset();
+});
+
+function filterItems() {
+  renderItems();
+}
+
+function exportData() {
+  const dataStr = JSON.stringify({ items, movements }, null, 2);
+  const blob = new Blob([dataStr], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'stock-export.json';
+  a.click();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  renderItems();
+});
+function loadReports() {
+  renderCharts();
+  renderMovementHistory();
+  updateReportStats();
+}
+
+function renderCharts() {
+  const items = JSON.parse(localStorage.getItem('stock-items')) || [];
+
+  const categoryMap = {};
+  items.forEach(i => {
+    categoryMap[i.category] = (categoryMap[i.category] || 0) + i.stock;
+  });
+  const categoryData = [{
+    x: Object.keys(categoryMap),
+    y: Object.values(categoryMap),
+    type: 'bar'
+  }];
+  Plotly.newPlot('category-chart', categoryData, { title: 'Stock par catégorie' });
+
+  const stockLevels = [{
+    x: items.map(i => i.reference),
+    y: items.map(i => i.stock),
+    type: 'bar',
+    marker: { color: items.map(i => i.stock < i.minStock ? 'red' : 'green') }
+  }];
+  Plotly.newPlot('stock-levels-chart', stockLevels, { title: 'Niveaux de stock' });
+
+  const movements = JSON.parse(localStorage.getItem('stock-movements')) || [];
+  const last30 = movements
+    .filter(m => new Date(m.date) >= new Date(Date.now() - 30 * 24 * 60 * 60 * 1000))
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  const dates = [...new Set(last30.map(m => m.date.slice(0, 10)))];
+  const entries = dates.map(d => last30.filter(m => m.type === 'entry' && m.date.startsWith(d)).reduce((s, m) => s + m.quantity, 0));
+  const exits = dates.map(d => last30.filter(m => m.type === 'exit' && m.date.startsWith(d)).reduce((s, m) => s + m.quantity, 0));
+
+  const movementData = [
+    { x: dates, y: entries, name: 'Entrées', type: 'scatter', mode: 'lines+markers' },
+    { x: dates, y: exits, name: 'Sorties', type: 'scatter', mode: 'lines+markers' }
+  ];
+  Plotly.newPlot('movement-history-chart', movementData, { title: 'Mouvements sur 30 jours' });
+}
+
+function renderMovementHistory() {
+  const movements = JSON.parse(localStorage.getItem('stock-movements')) || [];
+  const tbody = document.getElementById('movement-history-table');
+  tbody.innerHTML = movements.slice(-20).reverse().map(m => `
+    <tr>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${new Date(m.date).toLocaleDateString()}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${m.itemDesignation}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${m.type === 'entry' ? 'Entrée' : 'Sortie'}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${m.quantity}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${m.reason}</td>
+      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${m.stockAfter}</td>
+    </tr>
+  `).join('');
+}
+
+function updateReportStats() {
+  const items = JSON.parse(localStorage.getItem('stock-items')) || [];
+  const movements = JSON.parse(localStorage.getItem('stock-movements')) || [];
+
+  const totalValue = items.reduce((s, i) => s + i.stock * 10, 0);
+  const outOfStock = items.filter(i => i.stock === 0).length;
+  const rotation = movements.length ? ((movements.filter(m => m.type === 'exit').length / items.length) * 100).toFixed(1) : 0;
+  const avgDays = 30;
+
+  document.getElementById('total-value').textContent = `€${totalValue}`;
+  document.getElementById('rotation-rate').textContent = `${rotation}%`;
+  document.getElementById('out-of-stock').textContent = outOfStock;
+  document.getElementById('avg-stock-days').textContent = avgDays;
+}
+
+function generateMonthlyReport() {
+  window.print();
+}
+
+function exportAllData() {
+  const data = {
+    items: JSON.parse(localStorage.getItem('stock-items')) || [],
+    movements: JSON.parse(localStorage.getItem('stock-movements')) || []
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'full-export.json';
+  a.click();
+}
+# Gestion Stock Maintenance
+
+Application web statique de gestion de stock maintenance.
+
+## Utilisation
+
+1. Téléchargez ou clonez ce dossier.
+2. Ouvrez `index.html` dans votre navigateur.
+3. Naviguez entre **Tableau de Bord** et **Rapports**.
+4. Les données sont sauvegardées dans le **LocalStorage** (pas de base de données).
+
+## Déploiement
+
+- **GitHub Pages** : glisser le dossier dans un repo → Settings → Pages → Branch: main → Save
+- **Netlify** : glisser le dossier sur [https://app.netlify.com/drop](https://app.netlify.com/drop)
+- **Vercel** : `vercel --prod` via CLI
+
+## Fonctionnalités
+
+- Ajout / édition d’articles
+- Mouvements de stock (entrée / sortie)
+- Filtres et recherche
+- Graphiques Plotly (répartition, niveaux, historique)
+- Export JSON global
